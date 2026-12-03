@@ -1,0 +1,73 @@
+# Red Musical - API (contenedor app) + MySQL (contenedor db), comunicados por una red de Docker.
+#   docker compose up -d --build        -> http://localhost:5001
+# El navegador SOLO habla con "app"; la base de datos no se publica al exterior.
+services:
+  db:
+    image: mysql:8.0
+    container_name: redmusical-db
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --group-concat-max-len=1048576     # los arreglos JSON se arman con GROUP_CONCAT
+      - --skip-log-bin                     # sin binlog: no hace falta (y permite crear funciones/triggers sin SUPER)
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-redmusical}
+      MYSQL_USER: ${MYSQL_USER:-redmusical}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en el archivo .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD en el archivo .env}
+    volumes:
+      - mysqldata:/var/lib/mysql                 # volumen persistente: los datos sobreviven a reinicios
+      - ./sql:/docker-entrypoint-initdb.d:ro     # 01_schema ... 06_seed: se ejecutan UNA vez, al crear el volumen
+    healthcheck:
+      # por TCP (127.0.0.1): durante la inicialización el servidor temporal no escucha TCP, así que
+      # "healthy" significa que los scripts de sql/ ya terminaron
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks: [red]
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    image: red-musical-app:latest
+    container_name: redmusical-app
+    environment:
+      MYSQL_HOST: db                              # nombre del servicio = host dentro de la red de Docker
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-redmusical}
+      MYSQL_USER: ${MYSQL_USER:-redmusical}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+      SECRET_KEY: ${SECRET_KEY:-}
+      PORT: "5001"
+    ports:
+      - "${APP_PORT:-5001}:5001"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [red]
+    restart: unless-stopped
+
+  # Recarga los datos de prueba sobre una base ya creada (es idempotente):
+  #   docker compose run --rm seed
+  seed:
+    image: mysql:8.0
+    profiles: ["seed"]
+    environment:
+      MYSQL_PWD: ${MYSQL_PASSWORD}
+    command: ["sh", "-c", "mysql --default-character-set=utf8mb4 -h db -u ${MYSQL_USER:-redmusical} ${MYSQL_DATABASE:-redmusical} < /sql/06_seed.sql"]
+    volumes:
+      - ./sql:/sql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [red]
+
+networks:
+  red:
+    driver: bridge
+
+volumes:
+  mysqldata:

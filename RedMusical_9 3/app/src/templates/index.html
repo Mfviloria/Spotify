@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Musical</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+
+<!-- ================= SPLASH ================= -->
+<div id="splash">
+  <div class="splash-logo">Red <span>Musical</span></div>
+  <div class="splash-sub">Conectando talento</div>
+  <div id="notes"></div>
+  <div class="tide">
+    <svg viewBox="0 0 1200 90" preserveAspectRatio="none"><path fill="#1DB954" d="M0 45 Q150 0 300 45 T600 45 T900 45 T1200 45 V90 H0Z"/></svg>
+    <svg viewBox="0 0 1200 90" preserveAspectRatio="none"><path fill="#1ed760" d="M0 45 Q150 90 300 45 T600 45 T900 45 T1200 45 V90 H0Z"/></svg>
+    <div class="fill"></div>
+  </div>
+  <div class="loading-pct" id="pct">0%</div>
+</div>
+
+<!-- ================= BIENVENIDA ================= -->
+<div id="welcome">
+  <div class="welcome-box">
+    <svg width="110" height="110" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#1DB954"/><g fill="#000"><path d="M30 46c22-7 46-5 64 6" stroke="#000" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M34 62c18-5 38-3 52 5" stroke="#000" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M38 77c14-4 29-2 40 4" stroke="#000" stroke-width="6" stroke-linecap="round" fill="none"/></g></svg>
+    <h2>Bienvenido a <span>Red Musical</span></h2>
+    <p>Descubre conexiones, talento, proyectos y oportunidades en toda la escena musical.</p>
+    <button class="btn" onclick="enterApp()">Entrar</button>
+  </div>
+</div>
+
+<!-- ================= CONEXION A NEO4J ================= -->
+<div id="login">
+  <div class="welcome-box login-box">
+    <div class="login-note">&#9835;</div>
+    <h2>Conéctate a <span>tu red</span></h2>
+    <p>Ingresa tus datos de Neo4j para entrar al escenario.</p>
+    <div class="field tl"><label class="lbl">URI</label><input type="text" id="acc-uri" autocomplete="off"></div>
+    <div class="field tl"><label class="lbl">Usuario</label><input type="text" id="acc-user" autocomplete="off"></div>
+    <div class="field tl"><label class="lbl">Password</label><input type="password" id="acc-pwd" autocomplete="current-password" onkeydown="if(event.key==='Enter')conectarNeo4j()"></div>
+    <button class="btn full" id="btn-acceso" onclick="conectarNeo4j()">Conectar</button>
+  </div>
+</div>
+
+<!-- ================= ACCESO POR ROL ================= -->
+<div id="acceso">
+  <div class="welcome-box login-box acceso-box">
+    <div class="login-note">&#127908;</div>
+    <h2 id="acc-h">¿Cómo quieres <span>entrar</span>?</h2>
+    <p id="acc-sub">Elige tu perfil para continuar.</p>
+    <div class="chips acc-roles" id="acc-roles"></div>
+    <div class="acc-modes" id="acc-modes"></div>
+    <div id="acc-form" style="text-align:left"></div>
+    <button class="btn full" id="acc-go" onclick="enviarAcceso()">Entrar</button>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="34" height="34" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="#1DB954"/><g stroke="#000" fill="none" stroke-linecap="round"><path d="M30 46c22-7 46-5 64 6" stroke-width="8"/><path d="M34 62c18-5 38-3 52 5" stroke-width="7"/><path d="M38 77c14-4 29-2 40 4" stroke-width="6"/></g></svg>
+      Red <span>Musical</span>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="who" id="who"><span id="who-name"></span><span class="pill" id="who-rol"></span><button class="btn ghost sm" onclick="salir()">Salir</button></div>
+  </header>
+
+  <main>
+    <!-- ===== USUARIOS ===== -->
+    <section class="page active" id="p-usuarios">
+      <h1 class="page-title">Usuarios</h1>
+      <p class="page-desc">Crea, consulta y administra a los integrantes de la red.</p>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">+</span>Crear usuario</h3>
+          <p class="hint">Completa los datos y elige el rol del usuario.</p>
+          <div class="row">
+            <div class="field"><label class="lbl">Nombre</label><input type="text" id="u-nombre" placeholder="Ej: Valentina Rojas"></div>
+            <div class="field"><label class="lbl">Ciudad</label><input type="text" id="u-ciudad" placeholder="Ej: Barranquilla"></div>
+          </div>
+          <div class="field"><label class="lbl">Email</label><input type="email" id="u-correo" placeholder="correo@ejemplo.com"></div>
+          <div class="field">
+            <label class="lbl">Rol</label>
+            <div class="chips" id="chips-rol"></div>
+          </div>
+          <div class="field" id="u-otro-wrap" style="display:none"><label class="lbl">Escribe el rol</label><input type="text" id="u-otro"></div>
+          <button class="btn full" onclick="crearUsuario()">Crear usuario</button>
+        </div>
+
+        <div class="card">
+          <h3><span class="ico">&#9998;</span>Actualizar usuario</h3>
+          <p class="hint">Cambia el rol, la ciudad o el email de un usuario.</p>
+          <div class="field"><label class="lbl">Usuario</label><select class="sel-user" id="up-u"></select></div>
+          <div class="field">
+            <label class="lbl">Nuevo rol</label>
+            <div class="chips" id="chips-nrol"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label class="lbl">Nueva ciudad</label><input type="text" id="up-ciudad"></div>
+            <div class="field"><label class="lbl">Nuevo email</label><input type="email" id="up-email"></div>
+          </div>
+          <button class="btn full" onclick="actualizarUsuario()">Actualizar</button>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">&#128465;</span>Eliminar usuario</h3>
+          <p class="hint">Se eliminará el usuario junto con todas sus relaciones.</p>
+          <div class="search"><input type="text" id="del-search" placeholder="Buscar para eliminar..." oninput="renderDel()"></div>
+          <div class="del-list" id="del-list"></div>
+        </div>
+
+        <div class="card">
+          <h3><span class="ico">&#9776;</span>Consultar usuarios</h3>
+          <p class="hint">Busca por nombre, ciudad, email o filtra por rol.</p>
+          <div class="row">
+            <div class="search"><input type="text" id="q-search" placeholder="Buscar usuario..." oninput="renderUsers()"></div>
+            <div class="field" style="margin-bottom:1.6rem"><select id="q-rol" onchange="renderUsers()"></select></div>
+          </div>
+          <p class="hint" id="q-count" style="margin:-.6rem 0 1rem"></p>
+          <div class="tbl-wrap table-big" style="max-height:420px;overflow-y:auto"><table id="t-users"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== VINCULOS ===== -->
+    <section class="page" id="p-vinculos">
+      <h1 class="page-title">Vínculos</h1>
+      <p class="page-desc">Relaciona usuarios entre sí, con empresas, habilidades y proyectos.</p>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">&#128279;</span>Conectividad entre usuarios</h3>
+          <p class="hint">Crea una conexión entre dos usuarios de la red.</p>
+          <div class="field"><label class="lbl">Usuario A</label><select class="sel-user" id="c-a"></select></div>
+          <div class="field"><label class="lbl">Usuario B</label><select class="sel-user" id="c-b"></select></div>
+          <button class="btn full" onclick="conectar()">Conectar</button>
+        </div>
+
+        <div class="card">
+          <h3><span class="ico">&#127970;</span>Usuario trabaja en empresa</h3>
+          <p class="hint">Asocia un usuario con la empresa donde trabaja.</p>
+          <div class="field"><label class="lbl">Usuario</label><select class="sel-user" id="t-u"></select></div>
+          <div class="field"><label class="lbl">Empresa</label><select class="sel-emp" id="t-e"></select></div>
+          <div class="field"><label class="lbl">Cargo</label><input type="text" id="t-cargo" placeholder="Ej: Productor ejecutivo"></div>
+          <button class="btn full" onclick="trabajaEn()">Vincular empresa</button>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">&#127932;</span>Habilidades del usuario</h3>
+          <p class="hint">Crea una habilidad nueva o asígnala a un usuario. Pasa el cursor sobre la barra para ver el nivel.</p>
+          <div class="field">
+            <label class="lbl">Crear habilidad nueva (opcional)</label>
+            <div class="inline-add"><input type="text" id="h-nueva" placeholder="Ej: Trompeta"><button class="btn ghost sm" onclick="crearHabilidad()">Crear habilidad</button></div>
+          </div>
+          <div class="field"><label class="lbl">Usuario</label><select class="sel-user" id="h-u"></select></div>
+          <div class="field"><label class="lbl">Habilidad</label><select id="h-h"></select></div>
+          <div class="field">
+            <label class="lbl">Nivel</label>
+            <div class="skill-wrap" id="skill-wrap">
+              <div class="skill-tip" id="skill-tip">Intermedio</div>
+              <input type="range" min="1" max="5" step="1" value="3" id="h-n">
+              <div class="skill-scale"><span>Aficionado</span><span>Amateur</span><span>Intermedio</span><span>Profesional</span><span>Maestro</span></div>
+            </div>
+          </div>
+          <button class="btn full" onclick="agregarHabilidad()">Agregar habilidad</button>
+        </div>
+
+        <div class="card">
+          <h3><span class="ico">&#127908;</span>Creación y vinculación de proyectos al usuario</h3>
+          <p class="hint">Primero crea el proyecto y luego vincúlalo a un usuario.</p>
+          <div class="row">
+            <div class="field"><label class="lbl">Nombre del proyecto</label><input type="text" id="pr-nombre" placeholder="Ej: Gira Caribe 2026"></div>
+            <div class="field"><label class="lbl">Tipo</label>
+              <select id="pr-tipo"><option>single</option><option>EP</option><option>album</option></select></div>
+          </div>
+          <button class="btn full" onclick="crearProyecto()">Crear proyecto</button>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="card">
+        <h3><span class="ico">&#129309;</span>Vincular usuario a proyecto</h3>
+        <p class="hint">Selecciona un usuario y el proyecto en el que participa.</p>
+        <div class="row">
+          <div class="field"><label class="lbl">Usuario</label><select class="sel-user" id="v-u"></select></div>
+          <div class="field"><label class="lbl">Proyecto</label><select id="v-p"></select></div>
+        </div>
+        <button class="btn" onclick="vincularProyecto()">Vincular proyecto</button>
+      </div>
+    </section>
+
+    <!-- ===== EMPRESAS Y OFERTAS ===== -->
+    <section class="page" id="p-empresas">
+      <h1 class="page-title">Empresas y ofertas</h1>
+      <p class="page-desc">Registra empresas, publica ofertas y gestiona postulaciones.</p>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">&#127970;</span>Registro de empresa</h3>
+          <p class="hint">Agrega una nueva empresa a la red.</p>
+          <div class="field"><label class="lbl">Nombre</label><input type="text" id="e-nombre" placeholder="Ej: Sonora Records"></div>
+          <div class="row">
+            <div class="field"><label class="lbl">Tipo</label>
+              <select id="e-tipo"><option>label</option><option>estudio</option><option>festival</option><option>otro</option></select></div>
+            <div class="field"><label class="lbl">Ciudad</label><input type="text" id="e-ciudad" placeholder="Ej: Barranquilla"></div>
+          </div>
+          <button class="btn full" onclick="registrarEmpresa()">Registrar</button>
+        </div>
+
+        <div class="card">
+          <h3><span class="ico">&#128226;</span>Publicación de ofertas</h3>
+          <p class="hint">Publica una oferta de una empresa de la red.</p>
+          <div class="field"><label class="lbl">Empresa</label><select class="sel-emp" id="o-e"></select></div>
+          <div class="row">
+            <div class="field"><label class="lbl">Título de la oferta</label><input type="text" id="o-t" placeholder="Ej: Guitarrista de sesión"></div>
+            <div class="field"><label class="lbl">Tipo</label>
+              <select id="o-tipo"><option>concierto</option><option>sesion</option><option>colaboracion</option></select></div>
+          </div>
+          <button class="btn full" onclick="publicarOferta()">Publicar</button>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">&#9989;</span>Habilidades requeridas</h3>
+          <p class="hint">Define qué habilidades necesita una oferta.</p>
+          <div class="field"><label class="lbl">Oferta</label><select class="sel-oferta" id="r-o"></select></div>
+          <div class="field"><label class="lbl">Habilidad</label><select class="sel-hab" id="r-h"></select></div>
+          <button class="btn full" onclick="anadirRequisito()">Añadir requisito</button>
+        </div>
+
+        <div class="card">
+          <h3><span class="ico">&#128221;</span>Postularse a una oferta</h3>
+          <p class="hint">Postula a un usuario a una oferta.</p>
+          <div class="field"><label class="lbl">Usuario</label><select class="sel-user" id="pos-u"></select></div>
+          <div class="field"><label class="lbl">Oferta</label><select class="sel-oferta" id="pos-o"></select></div>
+          <button class="btn full" onclick="postular()">Postular</button>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="card">
+        <h3><span class="ico">&#128203;</span>Ofertas publicadas</h3>
+        <p class="hint">Toda la información visible sin desplazarte horizontalmente.</p>
+        <div class="tbl-wrap table-big"><table id="t-ofertas" style="min-width:0"></table></div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="card">
+        <h3><span class="ico">&#128236;</span>Postulaciones registradas</h3>
+        <p class="hint">Todas las postulaciones enviadas a las ofertas de la red.</p>
+        <div class="tbl-wrap table-big"><table id="t-postulaciones"></table></div>
+      </div>
+    </section>
+
+    <!-- ===== CAMINOS ===== -->
+    <section class="page" id="p-caminos">
+      <h1 class="page-title">Caminos</h1>
+      <p class="page-desc">Encuentra rutas, contactos en común y recomendaciones.</p>
+
+      <div class="card">
+        <h3><span class="ico">&#128739;</span>Camino entre un usuario y...</h3>
+        <p class="hint">Elige el tipo de destino y observa el recorrido más corto.</p>
+        <div class="field">
+          <label class="lbl">Destino</label>
+          <div class="chips" id="chips-dest">
+            <div class="chip sel" data-v="usuario">Otro usuario</div>
+            <div class="chip" data-v="empresa">Una empresa</div>
+            <div class="chip" data-v="oferta">Una oferta</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="field"><label class="lbl">Origen (usuario)</label><select class="sel-user" id="ca-u"></select></div>
+          <div class="field"><label class="lbl" id="ca-d-lbl">Destino (usuario)</label><select id="ca-d"></select></div>
+        </div>
+        <button class="btn" onclick="buscarCamino()">Buscar camino más corto</button>
+
+        <div class="path-stage" id="path-stage">
+          <div class="path-track" id="path-track">
+            <div class="path-line"><div class="prog" id="path-prog"></div></div>
+          </div>
+          <div class="path-result" id="path-result"></div>
+          <div class="path-text" id="path-text"></div>
+        </div>
+      </div>
+
+      <div class="sep"></div>
+
+      <div class="card rel">
+        <div class="hug-corner" id="hug-corner" style="display:none"></div>
+        <h3><span class="ico">&#129730;</span>Contactos en común</h3>
+        <p class="hint">Descubre con quién comparten contactos dos profesionales.</p>
+        <div class="row">
+          <div class="field"><label class="lbl">Profesional 1</label><select class="sel-user" id="cc-a"></select></div>
+          <div class="field"><label class="lbl">Profesional 2</label><select class="sel-user" id="cc-b"></select></div>
+        </div>
+        <button class="btn" onclick="contactosComun()">Ver contactos en común</button>
+        <div id="cc-result" style="margin-top:2rem"></div>
+      </div>
+
+      <div class="sep"></div>
+
+      <h2 class="page-title" style="font-size:1.8rem;margin-bottom:.4rem">Recomendaciones</h2>
+      <p class="page-desc">Sugerencias personalizadas para el usuario que elijas.</p>
+      <div class="card" style="margin-bottom:2rem">
+        <div class="field" style="margin:0"><label class="lbl">Recomendar para</label><select class="sel-user" id="rec-u" onchange="cargarRecs()"></select></div>
+      </div>
+      <div class="rec-grid one" id="rec-grid"></div>
+    </section>
+
+    <!-- ===== ANALITICA ===== -->
+    <section class="page" id="p-analitica">
+      <h1 class="page-title">Analítica</h1>
+      <p class="page-desc">Haz clic en cualquier gráfico para verlo cargar en tiempo real.</p>
+
+      <div class="kpis" id="kpis">
+        <div class="kpi"><div class="v" data-k="usuarios">0</div><div class="k">Usuarios</div></div>
+        <div class="kpi"><div class="v" data-k="empresas">0</div><div class="k">Empresas</div></div>
+        <div class="kpi"><div class="v" data-k="ofertas">0</div><div class="k">Ofertas</div></div>
+        <div class="kpi"><div class="v" data-k="conexiones">0</div><div class="k">Conexiones</div></div>
+      </div>
+
+      <div class="analytics-block">
+        <h3>Usuarios más influyentes</h3>
+        <div class="bars" id="bars-grado"><span class="tag">clic para animar</span></div>
+        <div class="tbl-wrap" style="margin-top:1.4rem"><table id="t-grado"></table></div>
+      </div>
+      <div class="analytics-block">
+        <h3>Habilidades más demandadas</h3>
+        <div class="bars" id="bars-dem"><span class="tag">clic para animar</span></div>
+        <div class="tbl-wrap" style="margin-top:1.4rem"><table id="t-dem"></table></div>
+      </div>
+      <div class="analytics-block">
+        <h3>Comunidades detectadas (Louvain)</h3>
+        <div class="tbl-wrap"><table id="t-comm"></table></div>
+      </div>
+    </section>
+
+    <!-- ================= PORTAL USUARIO ================= -->
+    <section class="page" id="p-u-ofertas">
+      <h1 class="page-title">Ofertas para ti</h1>
+      <p class="page-desc">Ordenadas según qué tanto encajan con tus habilidades y con tu red de contactos.</p>
+      <div class="chips" id="u-of-filtros" style="margin-bottom:1.6rem"></div>
+      <div id="u-of-banner"></div>
+      <div class="offer-grid" id="u-of-list"></div>
+    </section>
+
+    <section class="page" id="p-u-post">
+      <h1 class="page-title">Mis postulaciones</h1>
+      <p class="page-desc">Sigue el estado de cada solicitud: la empresa la acepta o la rechaza.</p>
+      <div class="card"><div class="tbl-wrap table-big"><table id="u-post-t"></table></div></div>
+    </section>
+
+    <section class="page" id="p-u-red">
+      <h1 class="page-title">Personas</h1>
+      <p class="page-desc">Gente con la que podrías conectar, empezando por quienes ya conocen a tus contactos.</p>
+      <div id="u-solic" style="margin-bottom:2rem"></div>
+      <div class="search"><input type="text" id="u-buscar" placeholder="Buscar personas por nombre, rol, ciudad o habilidad…" autocomplete="off" oninput="uBuscarPersonas()"></div>
+      <div class="person-grid" id="u-personas"></div>
+      <div class="sep"></div>
+      <div class="card">
+        <h3><span class="ico">&#129309;</span>Tus conexiones</h3>
+        <p class="hint" id="u-conex-n"></p>
+        <div class="del-list" id="u-conex" style="max-height:none"></div>
+      </div>
+    </section>
+
+    <section class="page" id="p-u-chat">
+      <h1 class="page-title">Mensajes</h1>
+      <p class="page-desc">Chatea con las personas que aceptaron tu solicitud (o cuya solicitud aceptaste).</p>
+      <div class="chat-wrap">
+        <aside class="chat-list" id="ch-list"></aside>
+        <div class="chat-main">
+          <div class="chat-head" id="ch-head"><span class="hint" style="margin:0">Elige una conversación.</span></div>
+          <div class="chat-msgs" id="ch-msgs"></div>
+          <div class="chat-input" id="ch-input" style="display:none">
+            <input type="text" id="ch-texto" maxlength="500" placeholder="Escribe un mensaje..." autocomplete="off" onkeydown="if(event.key==='Enter'){uChatEnviar();event.preventDefault()}">
+            <button class="btn sm" onclick="uChatEnviar()">Enviar</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id="p-u-notif">
+      <h1 class="page-title">Notificaciones</h1>
+      <p class="page-desc">Invitaciones de empresas y respuestas a tus postulaciones.</p>
+      <div class="card"><div class="notif-head"><span class="hint" id="un-resumen" style="margin:0"></span><button class="btn ghost sm" onclick="notifLeerTodas('u')">Marcar todas como leídas</button></div>
+      <div class="notif-list" id="un-list"></div></div>
+    </section>
+
+    <section class="page" id="p-u-emp">
+      <h1 class="page-title">Empresas</h1>
+      <p class="page-desc">Qué tan cerca estás de cada empresa: contactos que trabajan allí, saltos en la red y ofertas que te encajan.</p>
+      <div class="person-grid" id="u-emp-list"></div>
+    </section>
+
+    <section class="page" id="p-u-perfil">
+      <h1 class="page-title">Mi perfil</h1>
+      <p class="page-desc">Mientras más completo tu perfil, mejores serán las recomendaciones.</p>
+      <div class="card" style="margin-bottom:1.6rem">
+        <h3><span class="ico">&#128247;</span>Mi foto</h3>
+        <div class="foto-box" id="pf-foto-box"></div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <h3><span class="ico">&#9998;</span>Datos</h3>
+          <p class="hint" id="pf-resumen"></p>
+          <div class="field"><label class="lbl">Rol</label><select id="pf-rol"></select></div>
+          <div class="row">
+            <div class="field"><label class="lbl">Ciudad</label><input type="text" id="pf-ciudad"></div>
+            <div class="field"><label class="lbl">Email</label><input type="email" id="pf-email"></div>
+          </div>
+          <button class="btn full" onclick="uGuardarPerfil()">Guardar cambios</button>
+        </div>
+        <div class="card">
+          <h3><span class="ico">&#127932;</span>Mis habilidades</h3>
+          <p class="hint">Las ofertas se comparan contra estas habilidades.</p>
+          <div id="pf-habs" class="skill-list"></div>
+          <div class="sep" style="height:1.2rem"></div>
+          <div class="field"><label class="lbl">Agregar o actualizar habilidad</label><input type="text" id="pf-h" list="dl-habs" placeholder="Ej: Piano"></div>
+          <datalist id="dl-habs"></datalist>
+          <div class="field"><label class="lbl">Nivel</label><select id="pf-n"></select></div>
+          <button class="btn full" onclick="uAgregarHab()">Guardar habilidad</button>
+        </div>
+      </div>
+          <div class="sep"></div>
+      <div class="card">
+        <h3><span class="ico">&#127942;</span>Postulaciones aceptadas</h3>
+        <p class="hint" id="pf-acep-n">Las ofertas en las que una empresa te eligió.</p>
+        <div class="offer-grid" id="pf-aceptadas"></div>
+      </div>
+    </section>
+
+    <!-- ================= PORTAL EMPRESA ================= -->
+    <section class="page" id="p-e-notif">
+      <h1 class="page-title">Notificaciones</h1>
+      <p class="page-desc">Artistas que se postularon o mostraron interés en tus ofertas.</p>
+      <div class="card"><div class="notif-head"><span class="hint" id="en-resumen" style="margin:0"></span><button class="btn ghost sm" onclick="notifLeerTodas('e')">Marcar todas como leídas</button></div>
+      <div class="notif-list" id="en-list"></div></div>
+    </section>
+
+    <section class="page" id="p-e-perfil">
+      <h1 class="page-title">Mi empresa</h1>
+      <p class="page-desc">Sube tu logo: lo verán los artistas en tus ofertas y notificaciones.</p>
+      <div class="card" style="max-width:640px">
+        <h3><span class="ico">&#127970;</span>Logo</h3>
+        <div class="foto-box" id="ep-logo-box"></div>
+        <div class="sep" style="height:1.2rem"></div>
+        <div id="ep-datos"></div>
+      </div>
+    </section>
+
+    <section class="page" id="p-e-ofertas">
+      <h1 class="page-title">Mis ofertas</h1>
+      <p class="page-desc">Publica oportunidades y define qué habilidades necesitas.</p>
+      <div class="card">
+        <h3><span class="ico">&#128226;</span>Publicar una oferta</h3>
+        <p class="hint">Las habilidades que marques se usan para sugerirte candidatos.</p>
+        <div class="row">
+          <div class="field"><label class="lbl">Título</label><input type="text" id="eo-t" placeholder="Ej: Guitarrista de sesión"></div>
+          <div class="field"><label class="lbl">Tipo</label>
+            <select id="eo-tipo"><option>concierto</option><option>sesion</option><option>colaboracion</option></select></div>
+        </div>
+        <div class="field"><label class="lbl">Descripción (opcional)</label><input type="text" id="eo-d" placeholder="Fechas, ciudad, condiciones..."></div>
+        <div class="field"><label class="lbl">Habilidades requeridas</label><div class="chips" id="eo-habs"></div></div>
+        <div class="field"><div class="inline-add"><input type="text" id="eo-hn" placeholder="¿Falta una habilidad? Escríbela aquí"><button class="btn ghost sm" onclick="eHabNueva()">Añadir</button></div></div>
+        <button class="btn" onclick="ePublicar()">Publicar oferta</button>
+      </div>
+      <div class="sep"></div>
+      <div class="offer-grid" id="e-of-list"></div>
+    </section>
+
+    <section class="page" id="p-e-cand">
+      <h1 class="page-title">Candidatos</h1>
+      <p class="page-desc">Personas de la red que cumplen habilidades de tu oferta, de la más a la menos compatible.</p>
+      <div class="card" style="margin-bottom:2rem"><div class="field" style="margin:0"><label class="lbl">Oferta</label><select id="ec-o" onchange="cargarECand()"></select></div></div>
+      <div id="ec-aviso"></div>
+      <div class="person-grid" id="ec-list"></div>
+    </section>
+
+    <section class="page" id="p-e-sol">
+      <h1 class="page-title">Solicitudes</h1>
+      <p class="page-desc">Revisa quién se postuló y elige. Las pendientes aparecen primero.</p>
+      <div class="card" style="margin-bottom:2rem"><div class="field" style="margin:0"><label class="lbl">Filtrar por oferta</label><select id="es-o" onchange="cargarESol()"></select></div></div>
+      <div class="person-grid" id="es-list"></div>
+    </section>
+
+    <!-- ===== GRAFO ===== -->
+    <section class="page" id="p-grafo">
+      <h1 class="page-title">Grafo de la red</h1>
+      <p class="page-desc">Explora visualmente a todos los usuarios, empresas, ofertas, habilidades y proyectos y cómo se relacionan.</p>
+
+      <div class="card">
+        <div class="graph-bar">
+          <div class="chips" id="g-filtros"></div>
+          <div class="search"><input type="text" id="g-buscar" placeholder="Buscar nodo..." oninput="grafoBuscar()"></div>
+          <div class="hops"><label class="lbl" for="g-saltos">Saltos</label>
+            <input type="number" id="g-saltos" min="0" max="20" step="1" value="0" oninput="grafoSaltos()" title="Cuántos saltos desde el nodo elegido quieres ver. 0 = toda la red">
+            <span class="hint" style="margin:0;font-size:.78rem">0 = toda la red</span></div>
+          <button class="btn ghost sm" onclick="cargarGrafo()">Recargar</button>
+          <button class="btn ghost sm" onclick="grafoReset()">Centrar</button>
+        </div>
+        <div class="graph-wrap" id="g-wrap">
+          <canvas id="g-canvas"></canvas>
+          <div class="graph-tip" id="g-tip"></div>
+          <div class="graph-empty" id="g-empty">Aún no hay datos para dibujar.</div>
+        </div>
+        <div class="graph-foot">
+          <span id="g-count" class="hint" style="margin:0"></span>
+          <span class="hint" style="margin:0">Arrastra un nodo · rueda del mouse para zoom · arrastra el fondo para mover · clic para resaltar sus vecinos · elige «Saltos» y haz clic en un nodo para ver solo lo que está a esa distancia</span>
+        </div>
+        <div class="graph-legend" id="g-legend"></div>
+      </div>
+    </section>
+
+    <!-- ===== ANALISIS GLOBAL ===== -->
+    <section class="page" id="p-global">
+      <h1 class="page-title">Análisis global</h1>
+      <p class="page-desc">Respuestas a las preguntas clave sobre la red.</p>
+      <div class="q-list" id="q-list"></div>
+    </section>
+  </main>
+</div>
+
+<div id="perfil-modal" onclick="if(event.target===this)cerrarPerfil()"><div class="perfil-box" role="dialog" aria-modal="true" aria-label="Perfil"><button class="perfil-x" onclick="cerrarPerfil()" aria-label="Cerrar">&#10005;</button><div id="perfil-body"></div></div></div>
+<div id="modal"><div class="modal-box"><div class="scene" id="m-scene"></div><h4 id="m-title"></h4><p id="m-text"></p><button class="btn" onclick="closeModal()">Genial</button></div></div>
+<div id="toasts"></div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='portal.js') }}"></script>
+</body>
+</html>

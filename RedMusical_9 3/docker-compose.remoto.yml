@@ -1,0 +1,27 @@
+# Red Musical con una base de datos REMOTA COMPARTIDA (sin contenedor db local).
+# Todo el grupo usa el mismo MySQL: lo que uno cree, todos lo ven.
+#
+#   cp .env.remoto.example .env      # y pon los datos de la base compartida
+#   docker compose -f docker-compose.remoto.yml up -d --build      -> http://localhost:5001
+#
+# La base se crea UNA sola vez (una persona): ver "Base compartida" en el README.
+services:
+  app:
+    build: ./app
+    image: red-musical-app:latest
+    container_name: redmusical-app
+    environment:
+      MYSQL_HOST: ${MYSQL_HOST:?Define MYSQL_HOST en el archivo .env}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Define MYSQL_DATABASE en el archivo .env}
+      MYSQL_USER: ${MYSQL_USER:?Define MYSQL_USER en el archivo .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD en el archivo .env}
+      MYSQL_SSL: ${MYSQL_SSL:-1}                  # 1 = conexion cifrada (casi todos los servicios la exigen)
+      MYSQL_SSL_CA: ${MYSQL_SSL_CA:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin1234}
+      # Misma SECRET_KEY para todo el grupo = las sesiones funcionan igual en cualquier computador
+      SECRET_KEY: ${SECRET_KEY:-}
+      PORT: "5001"
+    ports:
+      - "${APP_PORT:-5001}:5001"
+    restart: unless-stopped

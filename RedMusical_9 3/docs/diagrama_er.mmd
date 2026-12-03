@@ -1,0 +1,95 @@
+erDiagram
+    USUARIO ||--o{ USUARIO_HABILIDAD : "tiene"
+    HABILIDAD ||--o{ USUARIO_HABILIDAD : "es"
+    OFERTA ||--o{ OFERTA_REQUISITO : "requiere"
+    HABILIDAD ||--o{ OFERTA_REQUISITO : "es"
+    EMPRESA ||--o{ OFERTA : "publica"
+    USUARIO ||--o{ POSTULACION : "postula"
+    OFERTA ||--o{ POSTULACION : "recibe"
+    USUARIO ||--o{ CONEXION : "usuario_a"
+    USUARIO ||--o{ CONEXION : "usuario_b"
+    USUARIO ||--o{ TRABAJA_EN : "trabaja"
+    EMPRESA ||--o{ TRABAJA_EN : "emplea"
+    USUARIO ||--o{ PARTICIPACION : "participa"
+    PROYECTO ||--o{ PARTICIPACION : "integra"
+    USUARIO ||--o{ SOLICITUD_CONEXION : "de / para"
+    USUARIO ||--o{ MENSAJE : "de / para"
+
+    USUARIO {
+        varchar id PK
+        varchar nombre
+        varchar rol
+        varchar ciudad
+        varchar email UK
+        text pwd_hash
+    }
+    EMPRESA {
+        varchar id PK
+        varchar nombre
+        varchar tipo
+        varchar ciudad
+        varchar email UK
+        text pwd_hash
+    }
+    HABILIDAD {
+        varchar nombre PK
+        varchar categoria
+    }
+    PROYECTO {
+        varchar id PK
+        varchar nombre
+        varchar tipo
+        int anio
+    }
+    OFERTA {
+        varchar id PK
+        varchar empresa_id FK
+        varchar titulo
+        varchar tipo
+        varchar descripcion
+    }
+    USUARIO_HABILIDAD {
+        varchar usuario_id PK,FK
+        varchar habilidad PK,FK
+        smallint nivel
+    }
+    OFERTA_REQUISITO {
+        varchar oferta_id PK,FK
+        varchar habilidad PK,FK
+    }
+    CONEXION {
+        varchar usuario_a PK,FK
+        varchar usuario_b PK,FK
+        int desde
+    }
+    TRABAJA_EN {
+        varchar usuario_id PK,FK
+        varchar empresa_id PK,FK
+        varchar cargo
+    }
+    PARTICIPACION {
+        varchar usuario_id PK,FK
+        varchar proyecto_id PK,FK
+    }
+    POSTULACION {
+        varchar usuario_id PK,FK
+        varchar oferta_id PK,FK
+        date fecha
+        varchar estado
+        date decidido
+        boolean avisada
+    }
+    SOLICITUD_CONEXION {
+        varchar id PK
+        varchar de FK
+        varchar para FK
+        date fecha
+    }
+    MENSAJE {
+        varchar id PK
+        varchar de FK
+        varchar para FK
+        varchar texto
+        bigint ts
+        boolean leido
+    }

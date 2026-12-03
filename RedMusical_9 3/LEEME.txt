@@ -1,0 +1,7 @@
+Red Musical con tu MySQL local (el de Workbench)
+1. Revisa .env (usuario, clave y base)
+2. Primera vez: sh cargar_base_local.sh   (Windows: CARGAR_BASE.bat)  o abre sql/cargar_todo.sql en Workbench y ejecutalo
+3. docker compose up -d --build
+4. Abre http://localhost:5001
+Los cambios se ven en Workbench (refresca el esquema).
+Para usar la base dentro de Docker: docker compose -f docker-compose.docker-db.yml up -d --build

@@ -1,0 +1,17 @@
+flowchart LR
+    C["Cliente<br/>(navegador web)"]
+    subgraph H["Máquina anfitriona · Docker"]
+        direction LR
+        subgraph N["Red Docker «red»"]
+            direction LR
+            A["Contenedor <b>app</b><br/>Flask + gunicorn<br/>API REST + interfaz web<br/>:5001"]
+            D["Contenedor <b>db</b><br/>MySQL 8.0<br/>tablas · vistas · funciones<br/>procedimientos · triggers<br/>:3306 (solo interno)"]
+        end
+        V[("Volumen mysqldata<br/>datos persistentes")]
+        S["sql/01…06<br/>(init + seed)"]
+    end
+    C -- "HTTP :5001<br/>JSON" --> A
+    A -- "PyMySQL · host = db" --> D
+    D --- V
+    S -. "docker-entrypoint-initdb.d" .-> D
+    C -. "sin acceso directo" .-x D
