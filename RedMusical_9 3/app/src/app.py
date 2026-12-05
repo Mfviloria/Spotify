@@ -1,10 +1,3 @@
-"""Red Musical - API REST (Flask) sobre MySQL.
-
-La interfaz (HTML/CSS/JS) es la misma de siempre; lo que cambió es el motor:
-los datos viven en MySQL y la lógica de negocio está en la propia base
-(funciones, procedimientos almacenados, vistas y triggers: ver /sql).
-Esta aplicación solo expone la API y llama a esa lógica.
-"""
 import datetime
 import decimal
 import os
@@ -24,14 +17,14 @@ app = Flask(__name__)
 # (las sesiones se cierran al reiniciar el servidor).
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                  MAX_CONTENT_LENGTH=4 * 1024 * 1024)      # tope de subida (las fotos pesan <= 2 MB)
-app.json.sort_keys = False          # conserva el orden de las columnas de cada consulta
+                  MAX_CONTENT_LENGTH=4 * 1024 * 1024)      
+app.json.sort_keys = False          
 app.json.ensure_ascii = False
 
 
 def _json_extra(o):
     """Tipos que MySQL devuelve y Flask no sabe serializar como antes (fechas ISO, enteros)."""
-    if isinstance(o, datetime.datetime):            # TIMESTAMP: la sesión de MySQL trabaja en UTC
+    if isinstance(o, datetime.datetime):            
         return o.isoformat() + "Z"
     if isinstance(o, datetime.date):
         return o.isoformat()
@@ -62,11 +55,6 @@ def abrir_pool(intentos=30):
 
 
 class Aviso(Exception):
-    """Mensaje de validacion para mostrar al usuario (equivale a st.warning).
-
-    `campos` = nombres de los datos mal ingresados (claves del JSON); el navegador
-    marca en rojo la casilla correspondiente.
-    """
 
     def __init__(self, mensaje, campos=()):
         super().__init__(mensaje)
@@ -74,11 +62,6 @@ class Aviso(Exception):
 
 
 def q(sql, **params):
-    """Ejecuta una consulta o un CALL y devuelve las filas como lista de diccionarios.
-
-    Cada llamada es una transaccion. Los SIGNAL de la base (reglas de negocio de
-    procedimientos y triggers) llegan al usuario como un Aviso con su mensaje.
-    """
     if POOL.closed:
         with _CANDADO:
             if POOL.closed:
@@ -157,10 +140,6 @@ portal.register(app, q, Aviso, new_id, body, exito)
 def index():
     return render_template("index.html")
 
-
-# ---------------------------------------------------------------------
-# Acceso
-# ---------------------------------------------------------------------
 @app.get("/api/status")
 def status():
     try:
@@ -168,14 +147,13 @@ def status():
         ok = True
     except Exception:                               # noqa: BLE001
         ok = False
-    # La app ya llega conectada a la base por variables de entorno: el navegador entra directo.
     return jsonify(conectado=ok, uri=f"mysql://{DB['host']}:{DB['port']}/{DB['database']}",
                    user=DB["user"], hay_pwd=bool(DB["password"]))
 
 
 @app.post("/api/connect")
 def connect():
-    """Compatibilidad con la pantalla de conexion: la conexion real se configura por entorno."""
+
     q("SELECT 1")
     return jsonify(ok=True)
 
