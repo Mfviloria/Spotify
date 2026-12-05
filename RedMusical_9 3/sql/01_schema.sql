@@ -1,17 +1,5 @@
--- =====================================================================
--- Red Musical - 01_schema.sql
--- Modelo relacional normalizado (3FN) en MySQL 8.
--- Se ejecuta automáticamente al crear el contenedor de la base de datos.
--- Notas MySQL:
---   * No existen índices parciales: el correo único usa un índice funcional que ignora los ''.
---   * MySQL no permite CHECK sobre columnas con clave foránea ON DELETE CASCADE:
---     las reglas "a < b" (conexion) y "de <> para" (solicitud_conexion) viven en triggers.
--- =====================================================================
-SET NAMES utf8mb4;
 
--- ---------------------------------------------------------------------
--- Entidades
--- ---------------------------------------------------------------------
+SET NAMES utf8mb4;
 CREATE TABLE habilidad (
     nombre     VARCHAR(40) PRIMARY KEY,
     categoria  VARCHAR(20)
@@ -20,12 +8,12 @@ CREATE TABLE habilidad (
 CREATE TABLE usuario (
     id         VARCHAR(20) PRIMARY KEY,
     nombre     VARCHAR(80)  NOT NULL,
-    rol        VARCHAR(80)  NOT NULL DEFAULT '',        -- rol musical (Cantante, Productor...)
+    rol        VARCHAR(80)  NOT NULL DEFAULT '',        
     ciudad     VARCHAR(80)  NOT NULL DEFAULT '',
     email      VARCHAR(254) NOT NULL DEFAULT '',
-    pwd_hash   TEXT                                      -- NULL = cuenta sin contraseña aún
+    pwd_hash   TEXT                                      
 );
--- La colación utf8mb4_0900_ai_ci compara sin distinguir mayúsculas; NULLIF deja fuera los ''.
+
 CREATE UNIQUE INDEX uq_usuario_email ON usuario ((NULLIF(email, '')));
 
 CREATE TABLE empresa (
@@ -58,9 +46,6 @@ CREATE TABLE oferta (
     INDEX ix_oferta_empresa (empresa_id)
 );
 
--- ---------------------------------------------------------------------
--- Relaciones N:M y de negocio
--- ---------------------------------------------------------------------
 CREATE TABLE usuario_habilidad (
     usuario_id VARCHAR(20) NOT NULL,
     habilidad  VARCHAR(40) NOT NULL,
@@ -78,8 +63,7 @@ CREATE TABLE oferta_requisito (
     CONSTRAINT fk_or_habilidad FOREIGN KEY (habilidad) REFERENCES habilidad(nombre) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
--- Conexión entre dos usuarios (relación simétrica). Se guarda UNA fila por pareja,
--- con usuario_a < usuario_b (lo garantizan los triggers trg_conexion_canonica*).
+
 CREATE TABLE conexion (
     usuario_a  VARCHAR(20) NOT NULL,
     usuario_b  VARCHAR(20) NOT NULL,
@@ -113,15 +97,15 @@ CREATE TABLE postulacion (
     fecha      DATE        NOT NULL DEFAULT (CURDATE()),
     estado     VARCHAR(12) NOT NULL DEFAULT 'enviada'
                CHECK (estado IN ('enviada', 'en revision', 'aceptada', 'rechazada')),
-    decidido   DATE,                                  -- lo llena el trigger al cambiar el estado
-    avisada    BOOLEAN     NOT NULL DEFAULT FALSE,    -- ¿el artista ya vio la decisión?
+    decidido   DATE,                                 
+    avisada    BOOLEAN     NOT NULL DEFAULT FALSE,    
     PRIMARY KEY (usuario_id, oferta_id),
     CONSTRAINT fk_po_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id) ON DELETE CASCADE,
     CONSTRAINT fk_po_oferta  FOREIGN KEY (oferta_id)  REFERENCES oferta(id)  ON DELETE CASCADE,
     INDEX ix_postulacion_oferta (oferta_id)
 );
 
--- Solicitudes de conexión pendientes (portal del artista)
+
 CREATE TABLE solicitud_conexion (
     id     VARCHAR(20) PRIMARY KEY,
     de     VARCHAR(20) NOT NULL,
@@ -133,7 +117,7 @@ CREATE TABLE solicitud_conexion (
     INDEX ix_solicitud_para (para)
 );
 
--- Chat entre usuarios conectados
+
 CREATE TABLE mensaje (
     id     VARCHAR(20) PRIMARY KEY,
     de     VARCHAR(20) NOT NULL,
@@ -147,7 +131,6 @@ CREATE TABLE mensaje (
     INDEX ix_mensaje_para (para, leido)
 );
 
--- Bitácora de auditoría (la llenan los triggers mediante sp_registrar_auditoria)
 CREATE TABLE auditoria (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     tabla       VARCHAR(40)  NOT NULL,
@@ -159,13 +142,9 @@ CREATE TABLE auditoria (
     INDEX ix_auditoria_tabla_fecha (tabla, fecha DESC)
 );
 
--- ---------------------------------------------------------------------
--- Fotos de los artistas y logos de las empresas (la imagen vive en la base: sobrevive con el volumen).
--- La API valida tipo (PNG/JPG/GIF/WEBP) y tamaño (<= 2 MB) antes de guardar.
--- ---------------------------------------------------------------------
 CREATE TABLE foto_usuario (
     usuario_id  VARCHAR(20) PRIMARY KEY,
-    tipo        VARCHAR(20) NOT NULL,                       -- tipo MIME: image/png, image/jpeg...
+    tipo        VARCHAR(20) NOT NULL,                       
     datos       MEDIUMBLOB  NOT NULL,
     actualizada TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_fu_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id) ON DELETE CASCADE
@@ -179,12 +158,7 @@ CREATE TABLE logo_empresa (
     CONSTRAINT fk_le_empresa FOREIGN KEY (empresa_id) REFERENCES empresa(id) ON DELETE CASCADE
 );
 
--- ---------------------------------------------------------------------
--- Notificaciones. Siempre involucran a UN artista y UNA empresa; `para` dice quién la recibe:
---   postulacion  (para empresa)  un artista se postuló / mostró interés en una oferta  [trigger]
---   invitacion   (para usuario)  la empresa invita a un artista a postularse           [sp_invitar_candidato]
---   decision     (para usuario)  la empresa aceptó o rechazó su postulación            [trigger]
--- ---------------------------------------------------------------------
+
 CREATE TABLE notificacion (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     para        VARCHAR(7)   NOT NULL CHECK (para IN ('usuario', 'empresa')),

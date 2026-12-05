@@ -1,8 +1,3 @@
-
-# =====================================================================
-# libreria_musica.py  v4  -  Instrumentos animados + muñequito de pie feliz
-# Paleta Spotify. Todo SVG + CSS, sin archivos externos.
-# =====================================================================
 import math
 
 G, G2, BK = "#1ED760", "#1DB954", "#0b0f0c"

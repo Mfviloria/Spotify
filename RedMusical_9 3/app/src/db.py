@@ -1,9 +1,4 @@
-"""Acceso a MySQL: configuración, pool de conexiones y utilidades de SQL.
 
-PyMySQL no trae pool, así que aquí hay uno mínimo (cola + semáforo) seguro para hilos:
-gunicorn corre varios hilos por proceso y cada consulta toma una conexión, la usa y la devuelve.
-Cada consulta (o CALL) es una transacción: COMMIT si termina bien, ROLLBACK si falla.
-"""
 import json
 import os
 import queue

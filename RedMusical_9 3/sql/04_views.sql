@@ -1,15 +1,4 @@
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 04_views.sql
--- Vistas (la API las consulta en lugar de repetir JOINs).
---   v_conexion_bi            conexiones en ambos sentidos (A->B y B->A)
---   v_ofertas_detalle        oferta + empresa + requisitos      (combina 3 tablas)
---   v_postulaciones_detalle  postulación + usuario + oferta + empresa (combina 4 tablas)
---   v_grado_usuarios         número de conexiones por usuario   (analítica)
---   v_demanda_habilidades    cuántas ofertas exigen cada habilidad
---   v_nodos / v_grafo_aristas / v_grafo_aristas_dirigidas   la red como grafo (caminos y visualización)
--- En MySQL los "arreglos" son JSON: [..] ordenado = GROUP_CONCAT(JSON_QUOTE(x) ORDER BY x) entre corchetes.
--- =====================================================================
 
 CREATE OR REPLACE VIEW v_conexion_bi AS
     SELECT usuario_a AS usuario, usuario_b AS contacto, desde FROM conexion
@@ -61,7 +50,6 @@ CREATE OR REPLACE VIEW v_demanda_habilidades AS
       FROM oferta_requisito
      GROUP BY habilidad;
 
--- Nodos del grafo: la clave es 'tipo:id'
 CREATE OR REPLACE VIEW v_nodos AS
     SELECT CONCAT('usuario:',   id)     AS clave, 'Usuario'   AS tipo, nombre AS nombre,
            rol AS rol, ciudad AS ciudad, CAST(NULL AS CHAR(20)) AS subtipo FROM usuario
@@ -74,7 +62,6 @@ CREATE OR REPLACE VIEW v_nodos AS
     UNION ALL
     SELECT CONCAT('proyecto:',  id),   'Proyecto',  nombre, NULL, NULL,   tipo FROM proyecto;
 
--- Relaciones con su sentido original (se usan para dibujar el grafo)
 CREATE OR REPLACE VIEW v_grafo_aristas_dirigidas AS
     SELECT CONCAT('usuario:', usuario_a)   AS origen, CONCAT('usuario:', usuario_b)    AS destino, 'CONECTA_CON' AS rel FROM conexion
     UNION ALL
@@ -93,7 +80,6 @@ CREATE OR REPLACE VIEW v_grafo_aristas_dirigidas AS
     UNION ALL
     SELECT CONCAT('oferta:', oferta_id),    CONCAT('habilidad:', habilidad), 'REQUIERE'        FROM oferta_requisito;
 
--- La misma red sin sentido (cada arista en ambas direcciones): la usa fn_distancia / sp_camino_mas_corto
 CREATE OR REPLACE VIEW v_grafo_aristas AS
     SELECT origen, destino, rel FROM v_grafo_aristas_dirigidas
     UNION ALL

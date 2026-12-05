@@ -13,8 +13,6 @@ import validacion as v
 from db import DB, POOL, arr, ejecutar
 
 app = Flask(__name__)
-# Clave para firmar la cookie de sesion. Si no defines SECRET_KEY, se genera una por arranque
-# (las sesiones se cierran al reiniciar el servidor).
 app.secret_key = os.getenv("SECRET_KEY") or os.urandom(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   MAX_CONTENT_LENGTH=4 * 1024 * 1024)      

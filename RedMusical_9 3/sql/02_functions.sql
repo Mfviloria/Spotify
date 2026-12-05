@@ -1,21 +1,5 @@
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 02_functions.sql
--- Funciones y consultas reutilizables de la base de datos (MySQL 8).
---   fn_compatibilidad       FUNCIÓN   % de requisitos de una oferta que cumple un usuario
---   fn_distancia            FUNCIÓN   número de saltos del camino más corto (o NULL si no hay)
---   sp_contactos_comunes    PROCEDURE amigos en común entre dos usuarios (devuelve una tabla)
---   sp_camino_mas_corto     PROCEDURE camino más corto entre dos nodos de la red (BFS)
--- En MySQL una función solo puede devolver un valor escalar, por eso lo que en otros motores
--- sería "una función que devuelve una tabla" se implementa como procedimiento con SELECT final.
--- Usan vistas que se crean en 04_views.sql (MySQL las resuelve al ejecutarse).
--- =====================================================================
 DELIMITER $$
-
--- ---------------------------------------------------------------------
--- 1) Compatibilidad usuario <-> oferta (0-100).
---    = round(100 * requisitos que el usuario cumple / requisitos de la oferta)
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_compatibilidad(p_usuario VARCHAR(20), p_oferta VARCHAR(20))
 RETURNS INT
 READS SQL DATA
@@ -27,14 +11,6 @@ BEGIN
                  ON uh.habilidad = r.habilidad AND uh.usuario_id = p_usuario
          WHERE r.oferta_id = p_oferta), 0);
 END$$
-
--- ---------------------------------------------------------------------
--- 2) Distancia (saltos) entre dos nodos de la red; NULL si no hay camino.
---    Los nodos se identifican como 'tipo:id' (usuario:U1, empresa:E3, habilidad:Bajo...).
---    Búsqueda en anchura con una CTE recursiva por niveles sobre v_grafo_aristas
---    (cada nodo se guarda con el nivel en que se alcanza: no hay explosión de caminos).
---    Si p_solo_conexiones es TRUE solo usa relaciones CONECTA_CON (entre usuarios).
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_distancia(p_origen VARCHAR(255), p_destino VARCHAR(255),
                              p_max INT, p_solo_conexiones BOOLEAN)
 RETURNS INT
@@ -50,7 +26,7 @@ BEGIN
          WHERE NOT p_solo_conexiones OR rel = 'CONECTA_CON'
     ), bfs (nodo, nivel) AS (
         SELECT p_origen, 0
-        UNION                                   -- UNION (no ALL): descarta pares nodo/nivel repetidos
+        UNION                                   
         SELECT a.destino, b.nivel + 1
           FROM bfs b JOIN aristas a ON a.origen = b.nodo
          WHERE b.nivel < p_max
@@ -59,9 +35,6 @@ BEGIN
     RETURN v_saltos;
 END$$
 
--- ---------------------------------------------------------------------
--- 3) Contactos en común entre dos usuarios (amigos de ambos).
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_contactos_comunes(IN p_a VARCHAR(20), IN p_b VARCHAR(20))
 BEGIN
     SELECT DISTINCT c.id, c.nombre, c.rol
@@ -72,12 +45,6 @@ BEGIN
      ORDER BY c.nombre;
 END$$
 
--- ---------------------------------------------------------------------
--- 4) Camino más corto entre dos nodos. Devuelve UNA fila (nodos, tipos, rels, saltos)
---    con arreglos JSON, o 0 filas si no existe camino.
---    1º calcula el nivel de cada nodo (BFS) en una tabla temporal; 2º reconstruye el
---    camino hacia atrás eligiendo en cada paso el predecesor de menor id del nivel anterior.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_camino_mas_corto(IN p_origen VARCHAR(255), IN p_destino VARCHAR(255),
                                      IN p_max INT, IN p_solo_conexiones BOOLEAN)
 main: BEGIN
@@ -118,7 +85,6 @@ main: BEGIN
         LEAVE main;
     END IF;
 
-    -- Reconstruir el camino de atrás hacia adelante
     SET l_nodos = JSON_ARRAY(), l_tipos = JSON_ARRAY(), l_rels = JSON_ARRAY();
     SET v_actual = p_destino, v_nivel = v_saltos;
     paso: LOOP

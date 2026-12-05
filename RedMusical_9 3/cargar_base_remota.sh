@@ -1,8 +1,3 @@
-#!/bin/sh
-# Crea las tablas, funciones, triggers y datos de prueba en la base REMOTA compartida.
-# Lo corre UNA sola persona, UNA sola vez (o cuando cambie la estructura):
-#   sh cargar_base_remota.sh
-# Usa el MISMO .env que la app y no necesita tener MySQL instalado: usa Docker.
 set -e
 [ -f .env ] || { echo "Falta .env (cp .env.remoto.example .env)"; exit 1; }
 set -a; . ./.env; set +a

@@ -9,9 +9,6 @@ from neo4j import GraphDatabase
 
 st.set_page_config(page_title="Red Musical", page_icon="🎵", layout="wide")
 
-# =====================================================================
-# PALETA SPOTIFY
-# =====================================================================
 VERDE = "#1DB954"
 VERDE_CLARO = "#1ED760"
 NEGRO = "#121212"

@@ -1,9 +1,4 @@
-"""Validaciones de formularios con mensajes que dicen QUE se ingreso mal.
 
-Cada validador devuelve None si el dato esta bien, o un texto explicando el problema.
-`validar(Aviso, (campo, error), ...)` junta todos los errores y lanza un unico Aviso;
-`campo` es el nombre del dato en el JSON (el navegador lo usa para marcar la casilla en rojo).
-"""
 import re
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s.]{2,}$")

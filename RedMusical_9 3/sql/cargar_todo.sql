@@ -1,20 +1,8 @@
 SET NAMES utf8mb4;
 USE `Spotify`;
--- ===== 01_schema =====
--- =====================================================================
--- Red Musical - 01_schema.sql
--- Modelo relacional normalizado (3FN) en MySQL 8.
--- Se ejecuta automáticamente al crear el contenedor de la base de datos.
--- Notas MySQL:
---   * No existen índices parciales: el correo único usa un índice funcional que ignora los ''.
---   * MySQL no permite CHECK sobre columnas con clave foránea ON DELETE CASCADE:
---     las reglas "a < b" (conexion) y "de <> para" (solicitud_conexion) viven en triggers.
--- =====================================================================
 SET NAMES utf8mb4;
 
--- ---------------------------------------------------------------------
--- Entidades
--- ---------------------------------------------------------------------
+
 CREATE TABLE habilidad (
     nombre     VARCHAR(40) PRIMARY KEY,
     categoria  VARCHAR(20)
@@ -23,12 +11,11 @@ CREATE TABLE habilidad (
 CREATE TABLE usuario (
     id         VARCHAR(20) PRIMARY KEY,
     nombre     VARCHAR(80)  NOT NULL,
-    rol        VARCHAR(80)  NOT NULL DEFAULT '',        -- rol musical (Cantante, Productor...)
+    rol        VARCHAR(80)  NOT NULL DEFAULT '',        
     ciudad     VARCHAR(80)  NOT NULL DEFAULT '',
     email      VARCHAR(254) NOT NULL DEFAULT '',
-    pwd_hash   TEXT                                      -- NULL = cuenta sin contraseña aún
+    pwd_hash   TEXT                                      
 );
--- La colación utf8mb4_0900_ai_ci compara sin distinguir mayúsculas; NULLIF deja fuera los ''.
 CREATE UNIQUE INDEX uq_usuario_email ON usuario ((NULLIF(email, '')));
 
 CREATE TABLE empresa (
@@ -61,9 +48,6 @@ CREATE TABLE oferta (
     INDEX ix_oferta_empresa (empresa_id)
 );
 
--- ---------------------------------------------------------------------
--- Relaciones N:M y de negocio
--- ---------------------------------------------------------------------
 CREATE TABLE usuario_habilidad (
     usuario_id VARCHAR(20) NOT NULL,
     habilidad  VARCHAR(40) NOT NULL,
@@ -81,8 +65,6 @@ CREATE TABLE oferta_requisito (
     CONSTRAINT fk_or_habilidad FOREIGN KEY (habilidad) REFERENCES habilidad(nombre) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
--- Conexión entre dos usuarios (relación simétrica). Se guarda UNA fila por pareja,
--- con usuario_a < usuario_b (lo garantizan los triggers trg_conexion_canonica*).
 CREATE TABLE conexion (
     usuario_a  VARCHAR(20) NOT NULL,
     usuario_b  VARCHAR(20) NOT NULL,
@@ -116,15 +98,14 @@ CREATE TABLE postulacion (
     fecha      DATE        NOT NULL DEFAULT (CURDATE()),
     estado     VARCHAR(12) NOT NULL DEFAULT 'enviada'
                CHECK (estado IN ('enviada', 'en revision', 'aceptada', 'rechazada')),
-    decidido   DATE,                                  -- lo llena el trigger al cambiar el estado
-    avisada    BOOLEAN     NOT NULL DEFAULT FALSE,    -- ¿el artista ya vio la decisión?
+    decidido   DATE,                                  
+    avisada    BOOLEAN     NOT NULL DEFAULT FALSE,    
     PRIMARY KEY (usuario_id, oferta_id),
     CONSTRAINT fk_po_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id) ON DELETE CASCADE,
     CONSTRAINT fk_po_oferta  FOREIGN KEY (oferta_id)  REFERENCES oferta(id)  ON DELETE CASCADE,
     INDEX ix_postulacion_oferta (oferta_id)
 );
 
--- Solicitudes de conexión pendientes (portal del artista)
 CREATE TABLE solicitud_conexion (
     id     VARCHAR(20) PRIMARY KEY,
     de     VARCHAR(20) NOT NULL,
@@ -136,7 +117,6 @@ CREATE TABLE solicitud_conexion (
     INDEX ix_solicitud_para (para)
 );
 
--- Chat entre usuarios conectados
 CREATE TABLE mensaje (
     id     VARCHAR(20) PRIMARY KEY,
     de     VARCHAR(20) NOT NULL,
@@ -150,7 +130,6 @@ CREATE TABLE mensaje (
     INDEX ix_mensaje_para (para, leido)
 );
 
--- Bitácora de auditoría (la llenan los triggers mediante sp_registrar_auditoria)
 CREATE TABLE auditoria (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     tabla       VARCHAR(40)  NOT NULL,
@@ -162,14 +141,10 @@ CREATE TABLE auditoria (
     INDEX ix_auditoria_tabla_fecha (tabla, fecha DESC)
 );
 
--- ---------------------------------------------------------------------
--- Fotos de los artistas y logos de las empresas (la imagen vive en la base: sobrevive con el volumen).
--- La API valida tipo (PNG/JPG/GIF/WEBP) y tamaño (<= 2 MB) antes de guardar.
--- ---------------------------------------------------------------------
+
 CREATE TABLE foto_usuario (
     usuario_id  VARCHAR(20) PRIMARY KEY,
-    tipo        VARCHAR(20) NOT NULL,                       -- tipo MIME: image/png, image/jpeg...
-    datos       MEDIUMBLOB  NOT NULL,
+    tipo        VARCHAR(20) NOT NULL,                       
     actualizada TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_fu_usuario FOREIGN KEY (usuario_id) REFERENCES usuario(id) ON DELETE CASCADE
 );
@@ -182,12 +157,6 @@ CREATE TABLE logo_empresa (
     CONSTRAINT fk_le_empresa FOREIGN KEY (empresa_id) REFERENCES empresa(id) ON DELETE CASCADE
 );
 
--- ---------------------------------------------------------------------
--- Notificaciones. Siempre involucran a UN artista y UNA empresa; `para` dice quién la recibe:
---   postulacion  (para empresa)  un artista se postuló / mostró interés en una oferta  [trigger]
---   invitacion   (para usuario)  la empresa invita a un artista a postularse           [sp_invitar_candidato]
---   decision     (para usuario)  la empresa aceptó o rechazó su postulación            [trigger]
--- ---------------------------------------------------------------------
 CREATE TABLE notificacion (
     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
     para        VARCHAR(7)   NOT NULL CHECK (para IN ('usuario', 'empresa')),
@@ -206,25 +175,9 @@ CREATE TABLE notificacion (
     INDEX ix_notif_oferta (oferta_id)
 );
 
--- ===== 02_functions =====
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 02_functions.sql
--- Funciones y consultas reutilizables de la base de datos (MySQL 8).
---   fn_compatibilidad       FUNCIÓN   % de requisitos de una oferta que cumple un usuario
---   fn_distancia            FUNCIÓN   número de saltos del camino más corto (o NULL si no hay)
---   sp_contactos_comunes    PROCEDURE amigos en común entre dos usuarios (devuelve una tabla)
---   sp_camino_mas_corto     PROCEDURE camino más corto entre dos nodos de la red (BFS)
--- En MySQL una función solo puede devolver un valor escalar, por eso lo que en otros motores
--- sería "una función que devuelve una tabla" se implementa como procedimiento con SELECT final.
--- Usan vistas que se crean en 04_views.sql (MySQL las resuelve al ejecutarse).
--- =====================================================================
 DELIMITER $$
 
--- ---------------------------------------------------------------------
--- 1) Compatibilidad usuario <-> oferta (0-100).
---    = round(100 * requisitos que el usuario cumple / requisitos de la oferta)
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_compatibilidad(p_usuario VARCHAR(20), p_oferta VARCHAR(20))
 RETURNS INT
 READS SQL DATA
@@ -236,14 +189,6 @@ BEGIN
                  ON uh.habilidad = r.habilidad AND uh.usuario_id = p_usuario
          WHERE r.oferta_id = p_oferta), 0);
 END$$
-
--- ---------------------------------------------------------------------
--- 2) Distancia (saltos) entre dos nodos de la red; NULL si no hay camino.
---    Los nodos se identifican como 'tipo:id' (usuario:U1, empresa:E3, habilidad:Bajo...).
---    Búsqueda en anchura con una CTE recursiva por niveles sobre v_grafo_aristas
---    (cada nodo se guarda con el nivel en que se alcanza: no hay explosión de caminos).
---    Si p_solo_conexiones es TRUE solo usa relaciones CONECTA_CON (entre usuarios).
--- ---------------------------------------------------------------------
 CREATE FUNCTION fn_distancia(p_origen VARCHAR(255), p_destino VARCHAR(255),
                              p_max INT, p_solo_conexiones BOOLEAN)
 RETURNS INT
@@ -259,7 +204,7 @@ BEGIN
          WHERE NOT p_solo_conexiones OR rel = 'CONECTA_CON'
     ), bfs (nodo, nivel) AS (
         SELECT p_origen, 0
-        UNION                                   -- UNION (no ALL): descarta pares nodo/nivel repetidos
+        UNION                                   
         SELECT a.destino, b.nivel + 1
           FROM bfs b JOIN aristas a ON a.origen = b.nodo
          WHERE b.nivel < p_max
@@ -267,10 +212,6 @@ BEGIN
     SELECT MIN(nivel) INTO v_saltos FROM bfs WHERE nodo = p_destino;
     RETURN v_saltos;
 END$$
-
--- ---------------------------------------------------------------------
--- 3) Contactos en común entre dos usuarios (amigos de ambos).
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_contactos_comunes(IN p_a VARCHAR(20), IN p_b VARCHAR(20))
 BEGIN
     SELECT DISTINCT c.id, c.nombre, c.rol
@@ -281,12 +222,6 @@ BEGIN
      ORDER BY c.nombre;
 END$$
 
--- ---------------------------------------------------------------------
--- 4) Camino más corto entre dos nodos. Devuelve UNA fila (nodos, tipos, rels, saltos)
---    con arreglos JSON, o 0 filas si no existe camino.
---    1º calcula el nivel de cada nodo (BFS) en una tabla temporal; 2º reconstruye el
---    camino hacia atrás eligiendo en cada paso el predecesor de menor id del nivel anterior.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_camino_mas_corto(IN p_origen VARCHAR(255), IN p_destino VARCHAR(255),
                                      IN p_max INT, IN p_solo_conexiones BOOLEAN)
 main: BEGIN
@@ -327,7 +262,6 @@ main: BEGIN
         LEAVE main;
     END IF;
 
-    -- Reconstruir el camino de atrás hacia adelante
     SET l_nodos = JSON_ARRAY(), l_tipos = JSON_ARRAY(), l_rels = JSON_ARRAY();
     SET v_actual = p_destino, v_nivel = v_saltos;
     paso: LOOP
@@ -360,28 +294,11 @@ END$$
 
 DELIMITER ;
 
--- ===== 03_procedures =====
+
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 03_procedures.sql
--- Procedimientos almacenados (MySQL 8). Cada CALL corre dentro de la transacción de la
--- conexión: la API trabaja con autocommit desactivado y hace ROLLBACK si algo falla
--- (SIGNAL o violación de restricción), así que no queda nada a medias.
---   sp_solicitar_conexion     envía una solicitud (o conecta si ya había una cruzada)
---   sp_responder_solicitud    acepta/rechaza una solicitud y crea la conexión
---   sp_guardar_habilidades    upsert de habilidades de un usuario (catálogo + nivel)
---   sp_publicar_oferta        crea la oferta y todos sus requisitos
---   sp_agregar_requisito      añade un requisito (creando la habilidad si no existe)
---   sp_decidir_postulacion    la empresa acepta/rechaza una postulación
---   sp_invitar_candidato      la empresa invita a un artista a postularse (notificación al artista)
--- Los errores de negocio usan SIGNAL SQLSTATE '45000' con un mensaje legible para el usuario.
--- Los procedimientos que devuelven datos terminan con un SELECT de una fila.
--- =====================================================================
+
 DELIMITER $$
 
--- ---------------------------------------------------------------------
--- Solicitar conexión.  Devuelve p_resultado: 'enviada' | 'conectados'  y p_nombre
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_solicitar_conexion(IN p_de VARCHAR(20), IN p_para VARCHAR(20))
 main: BEGIN
     DECLARE v_id     VARCHAR(20);
@@ -416,9 +333,6 @@ main: BEGIN
     SELECT 'enviada' AS p_resultado, v_nombre AS p_nombre;
 END$$
 
--- ---------------------------------------------------------------------
--- Responder una solicitud recibida (p_de = quien la envió, p_para = quien responde)
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_responder_solicitud(IN p_de VARCHAR(20), IN p_para VARCHAR(20), IN p_acepta BOOLEAN)
 BEGIN
     DECLARE v_nombre VARCHAR(80) DEFAULT NULL;
@@ -432,7 +346,6 @@ BEGIN
     END IF;
 
     IF p_acepta THEN
-        -- el trigger trg_conexion_limpiar_solicitudes borra la solicitud al crear la conexión
         INSERT INTO conexion (usuario_a, usuario_b) VALUES (p_de, p_para)
         ON DUPLICATE KEY UPDATE usuario_a = usuario_a;
     END IF;
@@ -440,10 +353,6 @@ BEGIN
     SELECT v_nombre AS p_nombre;
 END$$
 
--- ---------------------------------------------------------------------
--- Guardar varias habilidades de un usuario.  p_items = [{"h": "Bajo", "nivel": 4}, ...]
--- Crea en el catálogo las habilidades que no existan y actualiza el nivel de las que ya tiene.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_guardar_habilidades(IN p_usuario VARCHAR(20), IN p_items JSON)
 BEGIN
     DECLARE i       INT DEFAULT 0;
@@ -470,9 +379,6 @@ BEGIN
     END WHILE;
 END$$
 
--- ---------------------------------------------------------------------
--- Publicar una oferta con sus requisitos (todo o nada).  p_habilidades = ["Bajo", "Piano"] o NULL
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_publicar_oferta(
     IN p_empresa VARCHAR(20), IN p_id VARCHAR(20), IN p_titulo VARCHAR(100), IN p_tipo VARCHAR(15),
     IN p_descripcion VARCHAR(300), IN p_habilidades JSON)
@@ -499,9 +405,6 @@ BEGIN
     END WHILE;
 END$$
 
--- ---------------------------------------------------------------------
--- Añadir un requisito a una oferta
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_agregar_requisito(IN p_oferta VARCHAR(20), IN p_habilidad VARCHAR(40))
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM oferta WHERE id = p_oferta) THEN
@@ -512,10 +415,7 @@ BEGIN
     ON DUPLICATE KEY UPDATE oferta_id = oferta_id;
 END$$
 
--- ---------------------------------------------------------------------
--- La empresa decide sobre una postulación. Devuelve p_nombre y p_email del artista.
--- (El trigger trg_postulacion_decision rellena `decidido` y reinicia `avisada`.)
--- ---------------------------------------------------------------------
+
 CREATE PROCEDURE sp_decidir_postulacion(
     IN p_empresa VARCHAR(20), IN p_oferta VARCHAR(20), IN p_usuario VARCHAR(20), IN p_estado VARCHAR(12))
 BEGIN
@@ -528,7 +428,6 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM oferta WHERE id = p_oferta AND empresa_id = p_empresa) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Esa oferta no es de tu empresa.';
     END IF;
-    -- (se comprueba antes de actualizar: ROW_COUNT() no cuenta filas sin cambios)
     IF NOT EXISTS (SELECT 1 FROM postulacion WHERE usuario_id = p_usuario AND oferta_id = p_oferta) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Esa solicitud ya no existe.';
     END IF;
@@ -540,10 +439,6 @@ BEGIN
     SELECT v_nombre AS p_nombre, v_email AS p_email;
 END$$
 
--- ---------------------------------------------------------------------
--- La empresa invita a un artista a postularse a una de sus ofertas.
--- Crea la notificación para el artista. Devuelve p_nombre del artista.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_invitar_candidato(IN p_empresa VARCHAR(20), IN p_oferta VARCHAR(20), IN p_usuario VARCHAR(20))
 BEGIN
     DECLARE v_nombre  VARCHAR(80)  DEFAULT NULL;
@@ -578,19 +473,8 @@ END$$
 
 DELIMITER ;
 
--- ===== 04_views =====
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 04_views.sql
--- Vistas (la API las consulta en lugar de repetir JOINs).
---   v_conexion_bi            conexiones en ambos sentidos (A->B y B->A)
---   v_ofertas_detalle        oferta + empresa + requisitos      (combina 3 tablas)
---   v_postulaciones_detalle  postulación + usuario + oferta + empresa (combina 4 tablas)
---   v_grado_usuarios         número de conexiones por usuario   (analítica)
---   v_demanda_habilidades    cuántas ofertas exigen cada habilidad
---   v_nodos / v_grafo_aristas / v_grafo_aristas_dirigidas   la red como grafo (caminos y visualización)
--- En MySQL los "arreglos" son JSON: [..] ordenado = GROUP_CONCAT(JSON_QUOTE(x) ORDER BY x) entre corchetes.
--- =====================================================================
+
 
 CREATE OR REPLACE VIEW v_conexion_bi AS
     SELECT usuario_a AS usuario, usuario_b AS contacto, desde FROM conexion
@@ -642,7 +526,7 @@ CREATE OR REPLACE VIEW v_demanda_habilidades AS
       FROM oferta_requisito
      GROUP BY habilidad;
 
--- Nodos del grafo: la clave es 'tipo:id'
+
 CREATE OR REPLACE VIEW v_nodos AS
     SELECT CONCAT('usuario:',   id)     AS clave, 'Usuario'   AS tipo, nombre AS nombre,
            rol AS rol, ciudad AS ciudad, CAST(NULL AS CHAR(20)) AS subtipo FROM usuario
@@ -655,7 +539,6 @@ CREATE OR REPLACE VIEW v_nodos AS
     UNION ALL
     SELECT CONCAT('proyecto:',  id),   'Proyecto',  nombre, NULL, NULL,   tipo FROM proyecto;
 
--- Relaciones con su sentido original (se usan para dibujar el grafo)
 CREATE OR REPLACE VIEW v_grafo_aristas_dirigidas AS
     SELECT CONCAT('usuario:', usuario_a)   AS origen, CONCAT('usuario:', usuario_b)    AS destino, 'CONECTA_CON' AS rel FROM conexion
     UNION ALL
@@ -674,34 +557,15 @@ CREATE OR REPLACE VIEW v_grafo_aristas_dirigidas AS
     UNION ALL
     SELECT CONCAT('oferta:', oferta_id),    CONCAT('habilidad:', habilidad), 'REQUIERE'        FROM oferta_requisito;
 
--- La misma red sin sentido (cada arista en ambas direcciones): la usa fn_distancia / sp_camino_mas_corto
 CREATE OR REPLACE VIEW v_grafo_aristas AS
     SELECT origen, destino, rel FROM v_grafo_aristas_dirigidas
     UNION ALL
     SELECT destino, origen, rel FROM v_grafo_aristas_dirigidas;
 
--- ===== 05_triggers =====
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 05_triggers.sql  (MySQL 8)
--- Triggers (cada uno con un propósito concreto):
---   trg_conexion_canonica(_upd)      VALIDACIÓN: una conexión es simétrica -> una sola fila (a < b), sin auto-conexión
---   trg_conexion_limpiar_solicitudes ACTUALIZACIÓN AUTOMÁTICA: al conectarse, borra las solicitudes pendientes
---   trg_solicitud_validar            VALIDACIÓN: nadie se envía una solicitud a sí mismo
---   trg_postulacion_decision         ACTUALIZACIÓN AUTOMÁTICA: al cambiar el estado fija la fecha de decisión y reinicia el aviso
---   trg_mensaje_validar              VALIDACIÓN: el chat solo existe entre conectados y el texto tiene 1-500 caracteres
---   trg_postulacion_notificar_ins    NOTIFICACIÓN: un artista se postula -> aviso para la empresa
---   trg_postulacion_notificar_upd    NOTIFICACIÓN: la empresa acepta/rechaza -> aviso para el artista
---   trg_aud_<tabla>_ins/_upd/_del    AUDITORÍA: bitácora de altas/cambios/bajas en usuario, oferta y postulacion
--- MySQL no permite un trigger para varios eventos (se crea uno por evento) ni uno genérico para
--- varias tablas (cada uno arma su JSON y llama a sp_registrar_auditoria).
--- Importante: en MySQL las acciones en cascada (ON DELETE CASCADE) NO activan triggers.
--- =====================================================================
 DELIMITER $$
 
--- ---------------------------------------------------------------------
--- 1) Conexión canónica (BEFORE INSERT / BEFORE UPDATE)
--- ---------------------------------------------------------------------
+
 CREATE TRIGGER trg_conexion_canonica
 BEFORE INSERT ON conexion
 FOR EACH ROW
@@ -711,7 +575,7 @@ BEGIN
         SIGNAL SQLSTATE '45000'
             SET MESSAGE_TEXT = 'No puedes conectar a un usuario consigo mismo: elige dos usuarios distintos.';
     END IF;
-    IF NEW.usuario_a > NEW.usuario_b THEN        -- se guarda siempre (menor, mayor)
+    IF NEW.usuario_a > NEW.usuario_b THEN        
         SET tmp = NEW.usuario_a;
         SET NEW.usuario_a = NEW.usuario_b;
         SET NEW.usuario_b = tmp;
@@ -734,9 +598,6 @@ BEGIN
     END IF;
 END$$
 
--- ---------------------------------------------------------------------
--- 2) Al crearse una conexión, las solicitudes pendientes entre ambos ya no tienen sentido
--- ---------------------------------------------------------------------
 CREATE TRIGGER trg_conexion_limpiar_solicitudes
 AFTER INSERT ON conexion
 FOR EACH ROW
@@ -746,9 +607,7 @@ BEGIN
         OR (de = NEW.usuario_b AND para = NEW.usuario_a);
 END$$
 
--- ---------------------------------------------------------------------
--- 2b) Una solicitud no puede ser de una persona hacia sí misma (en otros motores es un CHECK)
--- ---------------------------------------------------------------------
+
 CREATE TRIGGER trg_solicitud_validar
 BEFORE INSERT ON solicitud_conexion
 FOR EACH ROW
@@ -758,10 +617,6 @@ BEGIN
     END IF;
 END$$
 
--- ---------------------------------------------------------------------
--- 3) Decisión sobre una postulación (BEFORE UPDATE)
---    Solo actúa cuando el estado realmente cambia (marcar "avisada" no la reinicia).
--- ---------------------------------------------------------------------
 CREATE TRIGGER trg_postulacion_decision
 BEFORE UPDATE ON postulacion
 FOR EACH ROW
@@ -772,9 +627,6 @@ BEGIN
     END IF;
 END$$
 
--- ---------------------------------------------------------------------
--- 4) Validación de mensajes de chat (BEFORE INSERT)
--- ---------------------------------------------------------------------
 CREATE TRIGGER trg_mensaje_validar
 BEFORE INSERT ON mensaje
 FOR EACH ROW
@@ -796,10 +648,6 @@ BEGIN
     END IF;
 END$$
 
--- ---------------------------------------------------------------------
--- 4b) Notificaciones automáticas por postulación (no se crean si @notificaciones_off = 1,
---     variable de sesión que usa 06_seed.sql para la carga inicial)
--- ---------------------------------------------------------------------
 CREATE TRIGGER trg_postulacion_notificar_ins
 AFTER INSERT ON postulacion
 FOR EACH ROW
@@ -834,11 +682,6 @@ BEGIN
     END IF;
 END$$
 
--- ---------------------------------------------------------------------
--- 5) Auditoría. sp_registrar_auditoria escribe en la bitácora; los triggers le pasan el antes y el
---    después como JSON (nunca incluyen pwd_hash). Si la variable de sesión @auditoria_off = 1
---    (la usa 06_seed.sql) no se registra nada.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_registrar_auditoria(IN p_tabla VARCHAR(40), IN p_op VARCHAR(6),
                                         IN p_antes JSON, IN p_despues JSON)
 BEGIN
@@ -921,20 +764,12 @@ END$$
 
 DELIMITER ;
 
--- ===== 06_seed =====
--- =====================================================================
--- Red Musical - 06_seed.sql  (GENERADO por sql/poblar_datos.py - semilla 2026)
--- Datos de prueba representativos. Idempotente: se puede ejecutar varias veces.
--- Las cuentas de los usuarios de prueba NO tienen contraseña: la primera que
--- escriban al ingresar queda guardada.  Panel Admin: clave ADMIN_PASSWORD.
--- =====================================================================
+
 SET NAMES utf8mb4;
 START TRANSACTION;
 
--- No llenar la bitácora de auditoría con la carga inicial (sp_registrar_auditoria lee esta variable)
 SET @auditoria_off = 1;
-SET @notificaciones_off = 1;      -- la carga inicial no genera notificaciones
-
+SET @notificaciones_off = 1;     
 INSERT INTO habilidad (nombre, categoria) VALUES
     ('Ableton Live', 'tecnica'),
     ('Mezcla', 'tecnica'),

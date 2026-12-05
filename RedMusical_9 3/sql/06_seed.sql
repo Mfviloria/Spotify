@@ -1,16 +1,8 @@
--- =====================================================================
--- Red Musical - 06_seed.sql  (GENERADO por sql/poblar_datos.py - semilla 2026)
--- Datos de prueba representativos. Idempotente: se puede ejecutar varias veces.
--- Las cuentas de los usuarios de prueba NO tienen contraseña: la primera que
--- escriban al ingresar queda guardada.  Panel Admin: clave ADMIN_PASSWORD.
--- =====================================================================
 SET NAMES utf8mb4;
 START TRANSACTION;
 
--- No llenar la bitácora de auditoría con la carga inicial (sp_registrar_auditoria lee esta variable)
 SET @auditoria_off = 1;
-SET @notificaciones_off = 1;      -- la carga inicial no genera notificaciones
-
+SET @notificaciones_off = 1;     
 INSERT INTO habilidad (nombre, categoria) VALUES
     ('Ableton Live', 'tecnica'),
     ('Mezcla', 'tecnica'),

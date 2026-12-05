@@ -1,15 +1,4 @@
-"""Portales de Usuario y Empresa + autenticacion por rol.
 
-Roles:
-  - admin    : ve y administra todo (la app original). Clave: ADMIN_PASSWORD.
-  - usuario  : /api/u/*  (ofertas segun su perfil, personas, empresas, postulaciones)
-  - empresa  : /api/e/*  (publica ofertas, ve candidatos, revisa solicitudes y decide)
-
-Las contrasenas se guardan con hash (columna `pwd_hash`), nunca en claro.
-La logica de negocio vive en la base de datos (funciones, procedimientos, vistas y triggers);
-aqui solo se llaman: sp_solicitar_conexion, sp_responder_solicitud, sp_guardar_habilidades,
-sp_publicar_oferta, sp_agregar_requisito, sp_decidir_postulacion, fn_distancia, vistas v_*.
-"""
 import hmac
 import json
 import os

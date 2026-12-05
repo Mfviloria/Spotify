@@ -1,24 +1,7 @@
 SET NAMES utf8mb4;
--- =====================================================================
--- Red Musical - 03_procedures.sql
--- Procedimientos almacenados (MySQL 8). Cada CALL corre dentro de la transacción de la
--- conexión: la API trabaja con autocommit desactivado y hace ROLLBACK si algo falla
--- (SIGNAL o violación de restricción), así que no queda nada a medias.
---   sp_solicitar_conexion     envía una solicitud (o conecta si ya había una cruzada)
---   sp_responder_solicitud    acepta/rechaza una solicitud y crea la conexión
---   sp_guardar_habilidades    upsert de habilidades de un usuario (catálogo + nivel)
---   sp_publicar_oferta        crea la oferta y todos sus requisitos
---   sp_agregar_requisito      añade un requisito (creando la habilidad si no existe)
---   sp_decidir_postulacion    la empresa acepta/rechaza una postulación
---   sp_invitar_candidato      la empresa invita a un artista a postularse (notificación al artista)
--- Los errores de negocio usan SIGNAL SQLSTATE '45000' con un mensaje legible para el usuario.
--- Los procedimientos que devuelven datos terminan con un SELECT de una fila.
--- =====================================================================
+
 DELIMITER $$
 
--- ---------------------------------------------------------------------
--- Solicitar conexión.  Devuelve p_resultado: 'enviada' | 'conectados'  y p_nombre
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_solicitar_conexion(IN p_de VARCHAR(20), IN p_para VARCHAR(20))
 main: BEGIN
     DECLARE v_id     VARCHAR(20);
@@ -41,7 +24,6 @@ main: BEGIN
     END IF;
 
     IF EXISTS (SELECT 1 FROM solicitud_conexion WHERE de = p_para AND para = p_de) THEN
-        -- Esa persona ya te había enviado una solicitud: conectar de una vez
         INSERT INTO conexion (usuario_a, usuario_b) VALUES (p_para, p_de)
         ON DUPLICATE KEY UPDATE usuario_a = usuario_a;
         SELECT 'conectados' AS p_resultado, v_nombre AS p_nombre;
@@ -53,9 +35,6 @@ main: BEGIN
     SELECT 'enviada' AS p_resultado, v_nombre AS p_nombre;
 END$$
 
--- ---------------------------------------------------------------------
--- Responder una solicitud recibida (p_de = quien la envió, p_para = quien responde)
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_responder_solicitud(IN p_de VARCHAR(20), IN p_para VARCHAR(20), IN p_acepta BOOLEAN)
 BEGIN
     DECLARE v_nombre VARCHAR(80) DEFAULT NULL;
@@ -69,7 +48,6 @@ BEGIN
     END IF;
 
     IF p_acepta THEN
-        -- el trigger trg_conexion_limpiar_solicitudes borra la solicitud al crear la conexión
         INSERT INTO conexion (usuario_a, usuario_b) VALUES (p_de, p_para)
         ON DUPLICATE KEY UPDATE usuario_a = usuario_a;
     END IF;
@@ -77,10 +55,6 @@ BEGIN
     SELECT v_nombre AS p_nombre;
 END$$
 
--- ---------------------------------------------------------------------
--- Guardar varias habilidades de un usuario.  p_items = [{"h": "Bajo", "nivel": 4}, ...]
--- Crea en el catálogo las habilidades que no existan y actualiza el nivel de las que ya tiene.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_guardar_habilidades(IN p_usuario VARCHAR(20), IN p_items JSON)
 BEGIN
     DECLARE i       INT DEFAULT 0;
@@ -107,9 +81,6 @@ BEGIN
     END WHILE;
 END$$
 
--- ---------------------------------------------------------------------
--- Publicar una oferta con sus requisitos (todo o nada).  p_habilidades = ["Bajo", "Piano"] o NULL
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_publicar_oferta(
     IN p_empresa VARCHAR(20), IN p_id VARCHAR(20), IN p_titulo VARCHAR(100), IN p_tipo VARCHAR(15),
     IN p_descripcion VARCHAR(300), IN p_habilidades JSON)
@@ -136,9 +107,6 @@ BEGIN
     END WHILE;
 END$$
 
--- ---------------------------------------------------------------------
--- Añadir un requisito a una oferta
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_agregar_requisito(IN p_oferta VARCHAR(20), IN p_habilidad VARCHAR(40))
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM oferta WHERE id = p_oferta) THEN
@@ -149,10 +117,6 @@ BEGIN
     ON DUPLICATE KEY UPDATE oferta_id = oferta_id;
 END$$
 
--- ---------------------------------------------------------------------
--- La empresa decide sobre una postulación. Devuelve p_nombre y p_email del artista.
--- (El trigger trg_postulacion_decision rellena `decidido` y reinicia `avisada`.)
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_decidir_postulacion(
     IN p_empresa VARCHAR(20), IN p_oferta VARCHAR(20), IN p_usuario VARCHAR(20), IN p_estado VARCHAR(12))
 BEGIN
@@ -165,7 +129,6 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM oferta WHERE id = p_oferta AND empresa_id = p_empresa) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Esa oferta no es de tu empresa.';
     END IF;
-    -- (se comprueba antes de actualizar: ROW_COUNT() no cuenta filas sin cambios)
     IF NOT EXISTS (SELECT 1 FROM postulacion WHERE usuario_id = p_usuario AND oferta_id = p_oferta) THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Esa solicitud ya no existe.';
     END IF;
@@ -177,10 +140,6 @@ BEGIN
     SELECT v_nombre AS p_nombre, v_email AS p_email;
 END$$
 
--- ---------------------------------------------------------------------
--- La empresa invita a un artista a postularse a una de sus ofertas.
--- Crea la notificación para el artista. Devuelve p_nombre del artista.
--- ---------------------------------------------------------------------
 CREATE PROCEDURE sp_invitar_candidato(IN p_empresa VARCHAR(20), IN p_oferta VARCHAR(20), IN p_usuario VARCHAR(20))
 BEGIN
     DECLARE v_nombre  VARCHAR(80)  DEFAULT NULL;
